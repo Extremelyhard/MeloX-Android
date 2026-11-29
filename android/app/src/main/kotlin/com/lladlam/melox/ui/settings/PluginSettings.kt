@@ -540,7 +540,7 @@ private fun PluginDetailDialog(
                     showTopSeparator = true,
                 )
             }
-            if (manifest.lanCookie != null) PluginLanSettings(manifest, manager, busy)
+            if (manifest.usesLan) PluginLanSettings(manifest, manager, busy)
             PluginUiEntries(PluginUiSlot.PluginDetails, owner = manifest.sourceId, compact = true)
             plugin.error?.let { error ->
                 MeloXIosListRow(

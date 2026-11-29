@@ -19,7 +19,7 @@ class PluginHttpBroker internal constructor(
     private val manifest: PluginManifest,
     private val credential: PluginAccountVault.Lease? = null,
     private val lanOrigin: HttpUrl? = null,
-    private val lanCookie: String? = null,
+    private val lanCredentialValue: String? = null,
     private val accountCurrent: () -> Boolean = { true },
 ) : java.io.Closeable {
     init { require(credential == null || credential.source == manifest.sourceId) { "credential source mismatch" } }
@@ -52,7 +52,7 @@ class PluginHttpBroker internal constructor(
         } else false
         var url = input.getString("url").toHttpUrl()
         var method = input.optString("method", "GET")
-        require(method == "GET" || method == "POST") { "unsupported HTTP method" }
+        require(method == "GET" || method == "POST" || (method == "DELETE" && manifest.usesLan && wantsCredential)) { "unsupported HTTP method" }
         val body = input.optString("body", "")
         require(body.toByteArray(Charsets.UTF_8).size <= 32 * 1024) { "request body too large" }
         var headers = input.optJSONObject("headers") ?: JSONObject()
@@ -65,7 +65,8 @@ class PluginHttpBroker internal constructor(
             headers.keys().forEach { name ->
                 require(headers.opt(name) is String) { "HTTP header must be a string" }
                 require(name.lowercase(java.util.Locale.ROOT) !in FORBIDDEN_HEADERS &&
-                    (lanOrigin == null || !name.equals("Cookie", ignoreCase = true))) { "forbidden request header" }
+                    (lanOrigin == null || (!name.equals("Cookie", ignoreCase = true) &&
+                        !name.equals(manifest.lanTokenHeader, ignoreCase = true)))) { "forbidden request header" }
                 val value = headers.getString(name)
                 require(value.length <= 4096) { "request header too large" }
                 builder.header(name, value)
@@ -74,7 +75,13 @@ class PluginHttpBroker internal constructor(
                 val (name, value) = credentialHeader(url)
                 builder.header(name, value)
             }
-            if (method == "POST") builder.post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            when (method) {
+                "POST" -> builder.post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                "DELETE" -> {
+                    require(body.isEmpty())
+                    builder.method("DELETE", null)
+                }
+            }
             val call = client.newCall(builder.build())
             calls.add(call)
             try {
@@ -114,7 +121,7 @@ class PluginHttpBroker internal constructor(
     }
 
     private fun authorize(url: HttpUrl) {
-        if (manifest.lanCookie != null) {
+        if (manifest.usesLan) {
             require(PluginLan.matches(lanOrigin, url) && url.toString().length <= 4096) { "PERMISSION_DENIED" }
             return
         }
@@ -125,13 +132,16 @@ class PluginHttpBroker internal constructor(
 
     fun authorizeMediaUrl(url: String) = authorize(url.toHttpUrl())
 
-    /** Images never receive account credentials, cookies or cross-origin redirects. */
+    /** LAN artwork uses the origin-bound credential. Public artwork remains anonymous. */
     internal fun imageBytes(url: String): ByteArray {
         val destination = url.toHttpUrl()
         authorize(destination)
         check(!closed && accountCurrent())
         val request = Request.Builder().url(destination)
-        if (lanOrigin != null) request.header("Cookie", credentialHeader(destination).second)
+        if (lanOrigin != null) {
+            val (name, value) = credentialHeader(destination)
+            request.header(name, value)
+        }
         val call = client.newCall(request.build())
         calls.add(call)
         try {
@@ -191,7 +201,7 @@ class PluginHttpBroker internal constructor(
         check(accountCurrent()) { "plugin account changed" }
         if (lanOrigin != null) {
             authorize(url)
-            return "Cookie" to (lanCookie ?: error("LOGIN_REQUIRED"))
+            return (manifest.lanTokenHeader ?: "Cookie") to (lanCredentialValue ?: error("LOGIN_REQUIRED"))
         }
         val auth = manifest.authentication ?: error("credential permission denied")
         require(auth.type in setOf("apiToken", "oauth2Pkce") && url.host in auth.domains) { "PERMISSION_DENIED" }

@@ -59,7 +59,7 @@ QuickJS 包装器没有暴露可用的强制中断接口；watchdog 由独立线
 DNS 校验返回的同一地址列表交给 OkHttp 建立连接，避免“校验后另做一次未校验解析”。
 媒体使用相同 DNS 和 URL 策略，并关闭自动重定向。它不使用宿主媒体 HTTPClient。
 
-声明 `lanCookie` 的插件可以访问用户为该插件授权的一个私网 IPv4 地址。API、封面和媒体均校验协议、地址与端口，禁用重定向。详见 [V1 局域网直连](03-protocol-v1.md#局域网直连)。
+声明 `lanCookie` 或 `lanTokenHeader` 的插件可以访问用户为该插件授权的一个私网 IPv4 地址。API、封面和媒体均校验协议、地址与端口，禁用重定向。详见 [V1 局域网直连](03-protocol-v1.md#局域网直连)。
 
 `resolver` 能力的 `resolveFallback` 返回的音频 URL 可以是不在
 `networkDomains` 内的 HTTP(S) CDN 直链，由 Media3 默认媒体栈加载（仍拒绝 HLS/DASH、

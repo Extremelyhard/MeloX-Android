@@ -9,7 +9,7 @@ internal class PluginLan(context: Context, private val manifest: PluginManifest)
     private val prefs = context.applicationContext.getSharedPreferences("melox_plugin_lan", Context.MODE_PRIVATE)
     private val key = manifest.sourceId.value
     private val vault = PluginAccountVault(context, manifest.sourceId)
-    fun origin(): HttpUrl? = if (manifest.lanCookie == null) null else prefs.getString(key, null)?.let { runCatching { parse(it) }.getOrNull() }
+    fun origin(): HttpUrl? = if (!manifest.usesLan) null else prefs.getString(key, null)?.let { runCatching { parse(it) }.getOrNull() }
     fun save(raw: String?) = synchronized(lock) {
         val parsed = raw?.takeIf { it.isNotBlank() }?.let(::parse)
         if (parsed == origin()) return@synchronized
@@ -17,7 +17,7 @@ internal class PluginLan(context: Context, private val manifest: PluginManifest)
         check(prefs.edit().putString(key, parsed?.toString()).commit())
     }
     fun stamp(): Pair<HttpUrl?, String?> = origin() to vault.sessionStamp()
-    fun cookie(origin: HttpUrl): String? {
+    fun credentialValue(origin: HttpUrl): String? {
         val policy = policy(origin)
         return vault.lease()?.takeIf { it.policy == policy }?.let { policy.prefix + it.token }
     }
@@ -29,7 +29,10 @@ internal class PluginLan(context: Context, private val manifest: PluginManifest)
         Unit
     }
     fun signOut() = synchronized(lock) { vault.selected()?.let(vault::remove); Unit }
-    private fun policy(origin: HttpUrl) = PluginAuthentication("apiToken", "Cookie", "${manifest.lanCookie}=", setOf(origin.toString()))
+    private fun policy(origin: HttpUrl) = PluginAuthentication(
+        "apiToken", manifest.lanTokenHeader ?: "Cookie",
+        manifest.lanCookie?.let { "$it=" }.orEmpty(), setOf(origin.toString()),
+    )
 
     companion object {
         private val lock = Any()

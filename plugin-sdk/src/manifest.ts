@@ -13,6 +13,7 @@ export interface PluginManifest {
   entry: string;
   capabilities: PluginCapability[];
   lanCookie?: string;
+  lanTokenHeader?: string;
   contributions?: UiEntry[];
   /** Exact lowercase ASCII hostnames. Android permits public HTTPS targets on port 443 only. */
   networkDomains?: string[];

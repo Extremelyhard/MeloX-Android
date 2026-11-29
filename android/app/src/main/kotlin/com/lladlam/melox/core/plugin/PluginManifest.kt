@@ -19,11 +19,14 @@ data class PluginManifest(
     val homepage: String? = null,
     val contributions: List<PluginUiEntry> = emptyList(),
     val lanCookie: String? = null,
+    val lanTokenHeader: String? = null,
 ) {
     /**
      * Resolver-only plugins participate in the third-party playback stage and
      * must not be offered as a catalog or main-source provider.
      */
+    val usesLan: Boolean get() = lanCookie != null || lanTokenHeader != null
+
     val isMusicSource: Boolean
         get() = capabilities.any {
             it in setOf(
@@ -180,6 +183,15 @@ object PluginManifestParser {
             require(networkDomains.isEmpty() && authentication == null && PluginCapability.UserInterface in capabilities && PluginCapability.Resolver !in capabilities)
             value.getString("lanCookie")
         } else null
-        return PluginManifest(sourceId, name, version, apiVersion, entry, capabilities, networkDomains, authentication, author, homepage, contributions, lanCookie)
+        val lanTokenHeader = if (value.has("lanTokenHeader")) {
+            require(lanCookie == null && networkDomains.isEmpty() && authentication == null &&
+                PluginCapability.UserInterface in capabilities && PluginCapability.Resolver !in capabilities)
+            val header = value.opt("lanTokenHeader") as? String ?: error("invalid LAN token header")
+            require(header.matches(Regex("[A-Za-z0-9-]{1,64}")) && header.lowercase(Locale.ROOT) !in
+                setOf("host", "cookie", "connection", "content-length", "transfer-encoding", "proxy-authorization", "proxy-connection", "upgrade"))
+            header
+        } else null
+        return PluginManifest(sourceId, name, version, apiVersion, entry, capabilities, networkDomains,
+            authentication, author, homepage, contributions, lanCookie, lanTokenHeader)
     }
 }

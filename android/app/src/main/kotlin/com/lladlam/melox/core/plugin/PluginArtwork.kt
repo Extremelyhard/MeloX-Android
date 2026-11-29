@@ -14,7 +14,7 @@ internal object PluginArtwork {
         if (raw == null) return null
         PluginResultValidator.validateUrlSyntax(raw)
         val uri = URI(raw)
-        require(if (manifest.lanCookie != null) PluginLan.matches(lanOrigin, raw.toHttpUrl())
+        require(if (manifest.usesLan) PluginLan.matches(lanOrigin, raw.toHttpUrl())
             else uri.scheme == "https" && uri.host in manifest.networkDomains && uri.port in setOf(-1, 443)) { "artwork permission denied" }
         return "melox-plugin-image://artwork?source=${encode(manifest.sourceId.value)}&url=${encode(raw)}"
     }

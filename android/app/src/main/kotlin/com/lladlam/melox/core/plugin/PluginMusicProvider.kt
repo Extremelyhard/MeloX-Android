@@ -244,7 +244,7 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
                     }, bitrate = optionalNumber(result, "bitrate", Int.MAX_VALUE.toLong())?.toInt(),
                     format = format, expiresAtEpochMs = expires, credentialReference = if (result.has("credential")) {
                         require(!allowExternalMedia) { "resolver media cannot use host credentials" }
-                        require(result.opt("credential") == "active" && (manifest.lanCookie != null || manifest.authentication?.type in setOf("apiToken", "oauth2Pkce"))) { "invalid media credential reference" }
+                        require(result.opt("credential") == "active" && (manifest.usesLan || manifest.authentication?.type in setOf("apiToken", "oauth2Pkce"))) { "invalid media credential reference" }
                         "active"
                     } else null)
             }
@@ -296,7 +296,7 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
         val uri = java.net.URI(url)
         if (allowExternalMedia) {
             require(uri.scheme in setOf("http", "https") && uri.port in setOf(-1, 80, 443)) { "resolver media URL is not playable" }
-        } else if (manifest.lanCookie != null) {
+        } else if (manifest.usesLan) {
             require(PluginLan.matches(lanOrigin(), url.toHttpUrl())) { "media permission denied" }
         } else {
             require(uri.scheme == "https" && uri.host in manifest.networkDomains && uri.port in setOf(-1, 443)) { "media permission denied" }

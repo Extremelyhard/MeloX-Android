@@ -45,7 +45,7 @@ class PluginRuntime(context: Context, private val plugin: PluginArchiveReader.Pa
     internal fun downloadResumeScope(): String? {
         if (closed.get() || plugin.archiveSha256.isEmpty()) return null
         return PluginPackageTrust.sha256((plugin.manifest.sourceId.value + "\n" + plugin.archiveSha256 + "\n" +
-            accounts?.sessionStamp().orEmpty() + (if (plugin.manifest.lanCookie != null) lan.stamp().toString() else "")).toByteArray(Charsets.UTF_8))
+            accounts?.sessionStamp().orEmpty() + (if (plugin.manifest.usesLan) lan.stamp().toString() else "")).toByteArray(Charsets.UTF_8))
     }
     internal fun mediaBroker(expectedAccountScope: String? = null): PluginHttpBroker {
         check(!closed.get()) { "plugin runtime is closed" }
@@ -57,9 +57,9 @@ class PluginRuntime(context: Context, private val plugin: PluginArchiveReader.Pa
         }
         val lease = runCatching { accounts?.lease() }.getOrNull()
         check(scopeVault?.sessionStamp() == selected) { "DOWNLOAD_ACCOUNT_CHANGED" }
-        val lanStamp = if (plugin.manifest.lanCookie != null) lan.stamp() else null
+        val lanStamp = if (plugin.manifest.usesLan) lan.stamp() else null
         val origin = lanStamp?.first
-        val broker = PluginHttpBroker(plugin.manifest, lease, origin, origin?.let { runCatching { lan.cookie(it) }.getOrNull() }) {
+        val broker = PluginHttpBroker(plugin.manifest, lease, origin, origin?.let { runCatching { lan.credentialValue(it) }.getOrNull() }) {
             !closed.get() && scopeVault?.sessionStamp() == selected && (lanStamp == null || lan.stamp() == lanStamp)
         }
         synchronized(media) {
@@ -121,9 +121,9 @@ class PluginRuntime(context: Context, private val plugin: PluginArchiveReader.Pa
         }
         val handlerThread = HandlerThread("melox-plugin-ipc").apply { start() }
         val http = Executors.newSingleThreadExecutor()
-        val lanStamp = if (plugin.manifest.lanCookie != null) lan.stamp() else null
+        val lanStamp = if (plugin.manifest.usesLan) lan.stamp() else null
         val origin = lanStamp?.first
-        val broker = PluginHttpBroker(plugin.manifest, lease, origin, origin?.let { runCatching { lan.cookie(it) }.getOrNull() }) {
+        val broker = PluginHttpBroker(plugin.manifest, lease, origin, origin?.let { runCatching { lan.credentialValue(it) }.getOrNull() }) {
             !closed.get() && accounts?.sessionStamp() == selectedSession && (lanStamp == null || lan.stamp() == lanStamp)
         }
         active.set(broker)
@@ -170,10 +170,10 @@ class PluginRuntime(context: Context, private val plugin: PluginArchiveReader.Pa
                              val operation = input.getString("operation")
                              val value = if (operation == "http") JSONObject(broker.request(input.getJSONObject("request").toString()))
                                  else if (operation.startsWith("lan.")) {
-                                     require(plugin.manifest.lanCookie != null)
+                                     require(plugin.manifest.usesLan)
                                      when (operation) {
                                          "lan.origin" -> origin?.toString() ?: JSONObject.NULL
-                                         "lan.signedIn" -> origin?.let { runCatching { lan.cookie(it) != null }.getOrDefault(false) } ?: false
+                                         "lan.signedIn" -> origin?.let { runCatching { lan.credentialValue(it) != null }.getOrDefault(false) } ?: false
                                          "lan.sha256" -> {
                                              require(method == "uiAction")
                                              PluginPackageTrust.sha256(input.getString("value").toByteArray(Charsets.UTF_8))
