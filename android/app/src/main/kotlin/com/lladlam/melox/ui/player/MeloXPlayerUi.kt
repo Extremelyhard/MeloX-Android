@@ -1,5 +1,8 @@
 package com.lladlam.melox.ui.player
 
+import com.lladlam.melox.core.plugin.PluginUiSlot
+import com.lladlam.melox.ui.plugin.PluginUiEntries
+
 import com.lladlam.melox.dlna.DlnaSession
 import com.lladlam.melox.miplay.MiPlaySession
 import com.lladlam.melox.usb.MeloXUsbAudioSession
@@ -144,6 +147,8 @@ internal fun meloXSkylineCanRender(page: MeloXNowPlayingPage, twoPane: Boolean):
     MeloXNowPlayingPage.Queue -> false
 }
 
+internal val LocalMeloXPlaybackState = androidx.compose.runtime.staticCompositionLocalOf<MeloXPlaybackUiState?> { null }
+
 enum class MeloXQueueOrigin { Base, Manual }
 
 data class MeloXQueueEntry(
@@ -183,6 +188,8 @@ class MeloXPlaybackUiState internal constructor(private val appContext: Context)
      */
     private val heartModeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    internal var originalQueueIndex by mutableIntStateOf(-1)
+        private set
     var mediaId by mutableStateOf<String?>(null)
         private set
     var title by mutableStateOf("")
@@ -411,7 +418,8 @@ class MeloXPlaybackUiState internal constructor(private val appContext: Context)
         val extras = metadata.extras ?: itemExtras
         val providerSource = PlaybackTrackIdentity.fromMediaItem(item)?.sourceId?.builtIn
 
-        mediaId = item?.mediaId
+        originalQueueIndex = itemExtras?.getInt(PlaybackCommands.QUEUE_ORIGINAL_INDEX_KEY, -1) ?: -1
+        mediaId = item.mediaId
         val originalTitle = extras?.getString("melox.system.original_title")
         val originalArtist = extras?.getString("melox.system.original_artist")
         val rawTitle = originalTitle ?: metadata.title?.toString().orEmpty()
@@ -604,6 +612,7 @@ class MeloXPlaybackUiState internal constructor(private val appContext: Context)
     private fun clearMediaState(player: Player) {
         cancelPendingMediaClear()
         MeloXPlaybackModeRuntime.heartModeActive = false
+        originalQueueIndex = -1
         mediaId = null
         title = ""
         artist = ""
@@ -1568,7 +1577,11 @@ private fun MeloXBottomControls(
         Spacer(Modifier.height(19.dp))
         MeloXTransportControls(state)
         Spacer(Modifier.height(31.dp))
-        if (MeloXSettingsRuntime.showVolumeSlider) MeloXVolumeControl(state)
+        if (MeloXSettingsRuntime.showVolumeSlider) {
+            MeloXVolumeControl(state)
+        } else {
+            Spacer(Modifier.height(MeloXVolumeRowHeight))
+        }
         Spacer(Modifier.height(3.dp))
         MeloXPageSelector(
             state = state,
@@ -1715,7 +1728,7 @@ private fun MeloXVolumeControl(state: MeloXPlaybackUiState) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .height(MeloXVolumeRowHeight)
             // ★ 整行一体缩放：滑块与两侧喇叭同步放大，静止态逐像素不变。
             .meloXSliderPressVisual(pressScale),
         verticalAlignment = Alignment.CenterVertically,
@@ -1767,6 +1780,12 @@ private fun MeloXPageSelector(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        PluginUiEntries(
+            PluginUiSlot.PlayerPage,
+            resource = state.mediaId?.let(com.lladlam.melox.playback.PlaybackTrackIdentity::decode),
+            compact = true,
+            entryLabel = "扩展",
+        )
         MeloXPageButton(
             symbol = MeloXSymbol.Lyrics,
             selected = page == MeloXNowPlayingPage.Lyrics,

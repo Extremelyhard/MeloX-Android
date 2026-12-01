@@ -1,3 +1,4 @@
+import type { PluginUiMethods } from "./ui.js";
 /** Version-one JSON transport types. See README for the implemented capability subset. */
 export type AudioQualityTier = "standard" | "high" | "lossless" | "hiResolution" | "immersive" | "master";
 export type Availability = "unknown" | "playable" | "previewOnly" | "loginRequired" |
@@ -51,7 +52,8 @@ export interface HostContext {
   readonly platform: "android" | "windows" | "web";
   /** Opaque host account identity. No raw credentials are exposed. */
   readonly account: AccountSummary | null;
-  http: { request(request: { url: string; method?: "GET" | "POST"; headers?: Record<string, string>; body?: string; credential?: "active" }): Promise<HttpResponse> };
+  http: { request(request: { url: string; method?: "GET" | "POST" | "DELETE"; headers?: Record<string, string>; body?: string; credential?: "active" }): Promise<HttpResponse> };
+  lan?: { origin(): Promise<string | null>; signedIn(): Promise<boolean>; sha256(value: string): Promise<string>; signIn(token: string): Promise<null>; signOut(): Promise<null> };
   storage: { get(key: string): Promise<string | null>; set(key: string, value: string): Promise<void>; remove(key: string): Promise<void> };
   log: { info(message: string): void; warn(message: string): void; error(message: string): void };
 }
@@ -77,7 +79,7 @@ export interface CollectionDetail<T> { summary: T; tracks: MusicPage<MusicTrack>
 export interface PlaylistDetail extends CollectionDetail<PlaylistSummary> { memberIds?: string[] }
 export interface HomeFeed { recommendedPlaylists: PlaylistSummary[]; newSongs: MusicTrack[]; rankings: RankingSummary[] }
 
-export interface MusicPlugin {
+export interface MusicPlugin extends PluginUiMethods {
   search?(query: string, page: number, pageSize: number, context: HostContext): Promise<MusicPage<MusicTrack>>;
   resolvePlayback?(track: MusicTrack, quality: AudioQualityTier, context: HostContext): Promise<PlaybackResolution>;
   resolveDownload?(track: MusicTrack, quality: AudioQualityTier, context: HostContext): Promise<PlaybackResolution>;

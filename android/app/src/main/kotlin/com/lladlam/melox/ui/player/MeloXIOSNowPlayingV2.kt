@@ -1,5 +1,8 @@
 ﻿package com.lladlam.melox.ui.player
 
+import com.lladlam.melox.core.plugin.PluginUiSlot
+import com.lladlam.melox.ui.plugin.PluginUiEntries
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
@@ -438,7 +441,11 @@ private fun MeloXBottomControlsV3(
         Spacer(Modifier.height(19.dp))
         MeloXTransportControlsV3(state)
         Spacer(Modifier.height(31.dp))
-        if (MeloXSettingsRuntime.showVolumeSlider) MeloXVolumeControlV3(state)
+        if (MeloXSettingsRuntime.showVolumeSlider) {
+            MeloXVolumeControlV3(state)
+        } else {
+            Spacer(Modifier.height(MeloXVolumeRowHeight))
+        }
         Spacer(Modifier.height(3.dp))
         MeloXPageSelectorV3(
             state = state,
@@ -833,7 +840,7 @@ private fun MeloXVolumeControlV3(state: MeloXPlaybackUiState) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .height(MeloXVolumeRowHeight)
             // ★ 整行一体缩放：滑块与两侧喇叭同步放大，静止态 s==1f 逐像素不变。
             .meloXSliderPressVisual(pressScale),
         verticalAlignment = Alignment.CenterVertically,
@@ -925,6 +932,12 @@ private fun MeloXPageSelectorV3(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        PluginUiEntries(
+            PluginUiSlot.PlayerPage,
+            resource = state.mediaId?.let(com.lladlam.melox.playback.PlaybackTrackIdentity::decode),
+            compact = true,
+            entryLabel = "扩展",
+        )
         CupertinoPageButton(
             kind = CupertinoGlyphKind.Lyrics,
             selected = page == MeloXNowPlayingPage.Lyrics,

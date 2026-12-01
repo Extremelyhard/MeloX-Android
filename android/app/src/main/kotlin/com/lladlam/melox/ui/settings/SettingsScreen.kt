@@ -1,5 +1,8 @@
 package com.lladlam.melox.ui.settings
 
+import com.lladlam.melox.core.plugin.PluginUiSlot
+import com.lladlam.melox.ui.plugin.PluginUiEntries
+import com.lladlam.melox.ui.plugin.hasPluginUiEntries
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -240,7 +243,7 @@ private data class SettingsSection(val title: String, val items: List<SettingsIt
 
 private val SettingsSections = listOf(
     SettingsSection("应用", listOf(
-        SettingsItem(SettingsRoute.General, "语言、主题、启动行为与链接处理", "⚙", "语言 language 歌词语言 lyrics language 简体 繁體 English 日本語 한국어 Türkçe 主题 浅色 深色 跟随系统 默认页面 剪贴板 分屏 split screen 双栏 底部栏 导航栏 迷你播放器 miniplayer 左下 右下 左边 右边 左上 右上"),
+        SettingsItem(SettingsRoute.General, "语言、主题、启动行为与链接处理", "⚙", "语言 language 歌词语言 lyrics language 简体 繁體 English 日本語 한국어 Türkçe 主题 主题色 accent 浅色 深色 跟随系统 默认页面 剪贴板 分屏 split screen 双栏 底部栏 导航栏 迷你播放器 miniplayer 左下 右下 左边 右边 左上 右上"),
         SettingsItem(SettingsRoute.PlayerAppearance, "背景、封面动画与屏幕常亮", "✦", "模糊 色彩 饱和度 封面 自动锁屏"),
         SettingsItem(SettingsRoute.Content, "地区、歌单信息和发现内容", "▦", "华语 欧美 韩国 日本 播放量 内容"),
         SettingsItem(SettingsRoute.Playback, "音质、播放行为与自动混音", "♫", "高品质 无损 上一首 页面记忆 心动模式 交叉淡化 播放"),
@@ -320,8 +323,14 @@ fun SettingsScreen(
     }
 
     val normalized = search.trim().lowercase()
+    val hasPluginExtensions = hasPluginUiEntries(PluginUiSlot.Extensions, normalized)
+    val lyricsSearchItems = if (normalized.isBlank()) emptyList() else listOf(
+        SettingsItem(SettingsRoute.SystemPlayback, stringResource(R.string.settings_route_system_playback), "▣", "系统歌词显示 通知 锁屏 system lyrics"),
+        SettingsItem(SettingsRoute.FloatingLyrics, stringResource(R.string.settings_route_floating), "▤", "悬浮窗歌词 悬浮歌词 floating lyrics"),
+    )
     val visibleSections = SettingsSections.mapNotNull { section ->
-        val filtered = section.items.filter { item ->
+        val items = if (section.title == "应用") section.items + lyricsSearchItems else section.items
+        val filtered = items.filter { item ->
             val supported = when (item.route) {
                 SettingsRoute.Messages, SettingsRoute.ListenTogether -> sourceId.builtIn == MusicSource.Netease
                 SettingsRoute.KugouLiteVip -> sourceId.builtIn == MusicSource.KugouLite
@@ -330,7 +339,7 @@ fun SettingsScreen(
             supported && (normalized.isBlank() || listOf(item.route.title, item.subtitle, item.keywords)
                 .joinToString(" ").lowercase().contains(normalized))
         }
-        filtered.takeIf { it.isNotEmpty() }?.let { SettingsSection(section.title, it) }
+        filtered.takeIf { it.isNotEmpty() || (section.title == "扩展" && hasPluginExtensions) }?.let { SettingsSection(section.title, it) }
     }
 
     // ⚠ 2026-09-29：状态栏避让必须放在 `verticalScroll` **之后**（即滚动内容的内边距里）。
@@ -398,7 +407,8 @@ fun SettingsScreen(
                 )
             }
             if (expanded) {
-                SettingsSectionCard(section) { selected ->
+                if (section.title == "扩展") PluginUiEntries(PluginUiSlot.Extensions, filter = normalized)
+                if (section.items.isNotEmpty()) SettingsSectionCard(section) { selected ->
                     if (selected == SettingsRoute.Messages && onOpenMessages != null) {
                         onOpenMessages()
                     } else {
@@ -458,7 +468,7 @@ private fun SettingsAccountCard(
     onOpenAccount: (() -> Unit)?,
     onOpenServices: (() -> Unit)?,
 ) {
-    val accent = com.lladlam.melox.ui.glass.MeloXSystemColors.Red
+    val accent = com.lladlam.melox.ui.theme.meloXAccent()
     Text(
         stringResource(R.string.accessibility_account),
         modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
@@ -506,7 +516,7 @@ private fun SettingsAccountCard(
 
 @Composable
 private fun SettingsSectionCard(section: SettingsSection, onOpen: (SettingsRoute) -> Unit) {
-    val accent = com.lladlam.melox.ui.glass.MeloXSystemColors.Red
+    val accent = com.lladlam.melox.ui.theme.meloXAccent()
     MeloXIosGroupedList(surfaceColor = MaterialTheme.colorScheme.surface) {
         section.items.forEach { item ->
             MeloXIosListRow(
@@ -2348,13 +2358,13 @@ private fun LyricsSettings(context: android.content.Context, source: MusicSource
     MeloXIosGroupedList(surfaceColor = MaterialTheme.colorScheme.surface) {
         MeloXIosListRow(
             title = stringResource(R.string.settings_route_system_playback),
-            chevronTint = com.lladlam.melox.ui.glass.MeloXSystemColors.Red,
+            chevronTint = com.lladlam.melox.ui.theme.meloXAccent(),
             onClick = { MeloXSettingsDetailActivity.launch(context, SettingsRoute.SystemPlayback, source) },
             showTopSeparator = false,
         )
         MeloXIosListRow(
             title = stringResource(R.string.settings_route_floating),
-            chevronTint = com.lladlam.melox.ui.glass.MeloXSystemColors.Red,
+            chevronTint = com.lladlam.melox.ui.theme.meloXAccent(),
             onClick = { MeloXSettingsDetailActivity.launch(context, SettingsRoute.FloatingLyrics, source) },
             showTopSeparator = true,
         )
@@ -3457,6 +3467,7 @@ private fun GeneralSettings(context: android.content.Context) {
             onSelected = { theme = it; MeloXSettingsPreferences.setString(context, "theme_mode", it.name) },
             grouped = true,
         )
+        MeloXAccentSettings(context)
         SettingsToggleRow(
             context,
             stringResource(R.string.settings_split_screen),

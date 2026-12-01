@@ -43,5 +43,9 @@ export function validateManifest(value) {
     }
     if (!auth.domains.every(host => (value.networkDomains ?? []).includes(host)) || auth.scopes.some(scope => /["\\]/.test(scope))) throw new Error("Invalid OAuth policy");
   }
+  if (value.lanTokenHeader && ["host", "cookie", "connection", "content-length", "transfer-encoding", "proxy-authorization", "proxy-connection", "upgrade"].includes(value.lanTokenHeader.toLowerCase())) throw new Error("Invalid LAN token header");
+  if (value.contributions && new Set(value.contributions.map(entry => entry.id)).size !== value.contributions.length) {
+    throw new Error("Duplicate UI contribution ID");
+  }
   return value;
 }

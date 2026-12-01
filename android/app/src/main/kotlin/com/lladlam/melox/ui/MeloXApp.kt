@@ -1,5 +1,7 @@
 package com.lladlam.melox.ui
 
+import com.lladlam.melox.core.plugin.PluginUiSlot
+import com.lladlam.melox.ui.plugin.PluginUiEntries
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -157,7 +159,7 @@ import com.lladlam.melox.ui.glass.MeloXGlassPipelinePrewarm
 import com.lladlam.melox.ui.glass.MeloXSymbol
 import com.lladlam.melox.ui.glass.MeloXSymbolIcon
 import com.lladlam.melox.ui.glass.MeloXSymbolVariant
-import com.lladlam.melox.ui.glass.MeloXSystemColors
+import com.lladlam.melox.ui.theme.meloXAccent
 import com.lladlam.melox.ui.glass.MeloXGlassDialog
 import com.lladlam.melox.ui.glass.MeloXGlassButton
 import com.lladlam.melox.ui.glass.MeloXGlassButtonStyle
@@ -833,7 +835,7 @@ fun MeloXApp(
               .background(MaterialTheme.colorScheme.background)
               .layerBackdrop(pageBackdrop),
       )
-      CompositionLocalProvider(LocalMeloXBackdrop provides pageBackdrop) {
+      CompositionLocalProvider(LocalMeloXBackdrop provides pageBackdrop, com.lladlam.melox.ui.player.LocalMeloXPlaybackState provides playbackState) {
         CompositionLocalProvider(LocalMeloXBackdrop provides playerControlBackdrop) {
             MeloXAudioOutputDialog(
                 visible = playbackState.showOutputPicker,
@@ -2242,6 +2244,8 @@ private fun MeloXBottomChrome(
                 bottom = if (split) 4.dp else 8.dp,
             ),
     ) {
+        PluginUiEntries(PluginUiSlot.Navigation, modifier = Modifier.align(Alignment.End),
+            compact = true, entryLabel = "插件页面")
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2570,8 +2574,8 @@ private fun MeloXBottomChrome(
                 // ⚠ 与 selectionTint 的 alpha 绑定（终色 = (1−a)×源 + a×涂层）。
                 // 「涂料下沉」试验（tint 搬进捕获层、真机无差异）已回退。
                 // 只影响 L2 捕获层（水珠透出的红）；毛玻璃模式 / 收缩态圆心标仍用
-                // MeloXSystemColors.Red。
-                val accentColor = Color(0xFFFF0000)
+                // meloXAccent()。
+                val accentColor = if (MeloXSettingsRuntime.accentHex.isEmpty()) Color(0xFFFF0000) else meloXAccent()
 
                 // ══ Layer 1：可见面板（BiliNext 原样）════════════════════════════
                 // ⚠ **收缩态必须把 tab 行淡出**（2026-09-25 修 bug）：
@@ -2675,7 +2679,7 @@ private fun MeloXBottomChrome(
                             color = if (selectedTab == AppTab.Search) {
                                 MaterialTheme.colorScheme.onSurface
                             } else {
-                                MeloXSystemColors.Red
+                                meloXAccent()
                             },
                             selected = selectedTab != AppTab.Search,
                         )
@@ -2832,7 +2836,7 @@ private fun MeloXBottomChrome(
                     ),
                     // ⚠ 搜索键的字形同样不能写死 —— 它读的是同一个被插值的 scheme。
                     color = if (selectedTab == AppTab.Search) {
-                        MeloXSystemColors.Red
+                        meloXAccent()
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
@@ -2873,13 +2877,14 @@ private fun MeloXVerticalNavigation(
                 .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            PluginUiEntries(PluginUiSlot.Navigation, compact = true, entryLabel = "扩展")
             (if (compactProgress > .5f) listOf(
                 if (selectedTab == AppTab.Search) tabs.firstOrNull() ?: AppTab.Settings else selectedTab,
                 AppTab.Search,
             ) else tabs + AppTab.Search).distinct().forEach { tab ->
                 if (tab == AppTab.Search && compactProgress > .5f && reserveMiniSlot) Spacer(Modifier.height(56.dp))
                 val active = tab == selectedTab
-                val color = if (active) MeloXSystemColors.Red else MaterialTheme.colorScheme.onSurface
+                val color = if (active) meloXAccent() else MaterialTheme.colorScheme.onSurface
                 Column(
                     Modifier.fillMaxWidth().height(56.dp)
                         .semantics { selected = active }
@@ -2935,7 +2940,7 @@ private fun RowScope.RootTabButton(
     val desiredForeground = when {
         colorFilterTint != null -> colorFilterTint
         // `selectedTint`（毛玻璃模式的强调色）与 `selected` 同色、同动画路径。
-        selected || selectedTint -> MeloXSystemColors.Red
+        selected || selectedTint -> meloXAccent()
         // 算法补偿色：iOS 风格「内容穿透指示器」的可读性补偿。
         contentColor != null -> contentColor
         // 回到 `colorScheme.onSurface` —— 外层 `BottomBarToneTheme` 已经把整套配色

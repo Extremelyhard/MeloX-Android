@@ -1635,4 +1635,8 @@
     <string name="settings_mcp_copy_token">Token をコピー</string>
     <string name="settings_mcp_copied">Token をコピーしました</string>
     <string name="settings_mcp_failed">MCP の起動に失敗しました：%1$s</string>
+    <string name="settings_accent_color">アクセントカラー</string>
+    <string name="settings_accent_default">既定に戻す</string>
+    <string name="settings_accent_apply">適用</string>
+    <string name="library_locate_playing">再生中の曲へ</string>
 </resources>
