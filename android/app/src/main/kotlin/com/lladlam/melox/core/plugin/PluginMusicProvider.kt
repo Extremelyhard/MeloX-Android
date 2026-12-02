@@ -10,7 +10,7 @@ import org.json.JSONObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** Maps only versioned MeloX fields. Platform-specific conversion belongs in the script. */
-class PluginMusicProvider(val manifest: PluginManifest, private val runtime: PluginInvoker) :
+class PluginMusicProvider(val manifest: PluginManifest, private val runtime: PluginInvoker, internal val archiveDigest: String = "") :
     MusicProvider, SearchCapability, PlaybackCapability, LyricsCapability, CatalogSearchCapability,
     PlaylistCatalogCapability, AlbumCapability, ArtistCapability, RankingCatalogCapability, HomeFeedCapability,
     UserLibraryCapability, LibraryCollectionCapability, FavoriteStateCapability, AuthenticationCapability, DownloadCapability,

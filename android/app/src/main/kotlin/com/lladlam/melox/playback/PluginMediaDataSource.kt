@@ -12,7 +12,8 @@ import com.lladlam.melox.core.plugin.PluginMusicProvider
 import java.io.IOException
 
 internal data class PluginMediaRequest(val provider: PluginMusicProvider, val registry: MusicProviderRegistry, val generation: Long,
-    val credentialRequested: Boolean = false, val reResolve: (() -> DataSpec)? = null)
+    val credentialRequested: Boolean = false, val reResolve: (() -> DataSpec)? = null,
+    val remainsApproved: () -> Boolean = { true })
 
 /** Applies plugin network policy to actual Media3 socket opens, not just resolved URL strings. */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -80,7 +81,8 @@ class PluginMediaDataSource(private val fallback: DataSource.Factory) : DataSour
     }
 
     private fun checkEnabled(request: PluginMediaRequest) {
-        if (request.registry.generation != request.generation || request.registry[request.provider.sourceId] !== request.provider)
+        if (!request.remainsApproved() || request.registry.generation != request.generation ||
+            request.registry[request.provider.sourceId] !== request.provider)
             throw IOException("Plugin media source changed or disabled")
     }
 
@@ -100,7 +102,8 @@ class PluginCacheRoutingDataSource(
         check(delegate == null)
         val uri = dataSpec.uri
         val identity = uri.pathSegments.firstOrNull()?.let(com.lladlam.melox.core.music.model.SourceId::parse)
-        val dynamic = uri.scheme == "melox" && uri.host == "track" && identity?.builtIn == null
+        val dynamic = uri.scheme == "melox" && uri.host == "track" && identity != null &&
+            (identity.builtIn == null || ProviderPlaybackRuntime.legacyPlugin(identity) != null)
         val source = (if (dynamic) uncached else cached).createDataSource()
         delegate = source
         listeners.forEach(source::addTransferListener)

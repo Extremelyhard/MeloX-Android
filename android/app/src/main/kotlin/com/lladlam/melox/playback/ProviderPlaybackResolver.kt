@@ -73,6 +73,14 @@ class ProviderPlaybackResolver(
         if (uri.host != ProviderTrackHost) return dataSpec
         val dynamicSource = uri.pathSegments.firstOrNull()?.let(SourceId::parse)?.takeIf { it.builtIn == null }
         if (dynamicSource != null) return resolveDynamicRequest(dataSpec, dynamicSource)
+        val legacy = parseSource(uri)
+        val replacement = legacy?.let { ProviderPlaybackRuntime.legacyPlugin(SourceId.fromBuiltIn(it)) }
+        if (legacy != null && replacement != null && providerPlaybackEnabled(legacy)) {
+            val resource = uri.pathSegments.getOrNull(1)?.let(Uri::decode)
+                ?.takeIf { it.matches(Regex("[1-9][0-9]{0,19}")) }
+            if (resource != null) return resolveDynamicRequest(dataSpec, replacement,
+                legacyDownload = MusicResourceId(legacy, resource))
+        }
         val resolved = resolveProviderRequest(uri)
         return dataSpec.buildUpon()
             .setUri(resolved.uri)
@@ -82,16 +90,17 @@ class ProviderPlaybackResolver(
             .build()
     }
 
-    private fun resolveDynamicRequest(dataSpec: DataSpec, source: SourceId, expected: PluginMusicProvider? = null): DataSpec {
+    private fun resolveDynamicRequest(dataSpec: DataSpec, source: SourceId, expected: PluginMusicProvider? = null,
+        legacyDownload: MusicResourceId? = null): DataSpec {
         val uri = dataSpec.uri
-        val value = uri.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() }
+        val value = legacyDownload?.value ?: uri.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() }
             ?: throw IOException("Invalid plugin resource ID")
         // A downloaded plugin track has to play from the local file, exactly
         // like the built-in sources do. The local copy wins and the plugin is
         // only asked when there is no local file (otherwise the download is
         // useless and offline playback of a plugin track fails).
         if (expected == null) {
-            localSourceProvider(MusicResourceId(source, value))?.let { local ->
+            (legacyDownload?.let(localSourceProvider) ?: localSourceProvider(MusicResourceId(source, value)))?.let { local ->
                 return dataSpec.buildUpon().setUri(local).setKey(local.toString()).build()
             }
         }
@@ -117,7 +126,10 @@ class ProviderPlaybackResolver(
                 provider.resolvePlayback(track, currentQuality(uri))
             }
         }
-        if (providers.generation != generation || providers[source] !== provider) throw IOException("Plugin changed during resolution")
+        if (providers.generation != generation || providers[source] !== provider ||
+            (legacyDownload != null && ProviderPlaybackRuntime.legacyPlugin(legacyDownload.sourceId) != source)) {
+            throw IOException("Plugin changed during resolution")
+        }
         val (url, headers) = when (resolution) {
             is PlaybackResolution.Playable -> resolution.url to resolution.requestHeaders
             is PlaybackResolution.Preview -> resolution.url to emptyMap()
@@ -125,7 +137,8 @@ class ProviderPlaybackResolver(
         }
         return dataSpec.buildUpon().setUri(url).setHttpRequestHeaders(headers)
             .setCustomData(PluginMediaRequest(provider, providers, generation, (resolution as? PlaybackResolution.Playable)?.credentialReference == "active",
-                reResolve = { resolveDynamicRequest(dataSpec, source, provider) }))
+                reResolve = { resolveDynamicRequest(dataSpec, source, provider, legacyDownload) },
+                remainsApproved = { legacyDownload == null || ProviderPlaybackRuntime.legacyPlugin(legacyDownload.sourceId) == source }))
             .setKey("plugin:${source.value}:$generation:$url").build()
     }
 
@@ -138,12 +151,14 @@ class ProviderPlaybackResolver(
         if (resourceValue != null) {
             localSourceProvider(MusicResourceId(source, resourceValue))?.let { return it }
         }
+        if (ProviderPlaybackRuntime.legacyPlugin(SourceId.fromBuiltIn(source)) != null) return uri
         val quality = currentQuality(uri)
         return cached(ResolveKey(uri.toString(), authKeyProvider(source), quality, fallbackIdentity()))?.uri ?: uri
     }
 
     internal fun prefetch(uri: Uri) {
-        if (uri.pathSegments.firstOrNull()?.let(SourceId::parse)?.builtIn == null) return
+        val source = uri.pathSegments.firstOrNull()?.let(SourceId::parse) ?: return
+        if (source.builtIn == null || ProviderPlaybackRuntime.legacyPlugin(source) != null) return
         if (isProviderTrackUri(uri)) resolveProviderRequest(uri)
     }
 

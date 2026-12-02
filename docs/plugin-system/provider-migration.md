@@ -56,6 +56,8 @@
 - `:music-provider-api` 的共享模型和能力接口可继续用于宿主解耦。首批七个音源的独立 `.melox-plugin` 仍待迁移和交付。
 - 此前已通过 15 项 SDK 测试和 21 项独立 JVM 测试。Android CI 已加入迁移相关用例。卸载重装存储、歌单编辑和酷我账号槽位的设备用例等待设备运行。
 
+- [Jellyfin 试用插件](https://github.com/MeloX-Third/melox-jellyfin/releases/tag/v0.1.0.0) 提供私网 IPv4 直连、账号、曲库、播放和歌单编辑。公网部署、反代子路径、旧数据迁移和真实服务器验证仍待完成。
+
 ## 酷我 APK 试点记录
 
-`:provider-kuwo-apk` 和 `:music-provider-service` 曾用于验证搜索、歌词和播放解析的跨进程接入，产出了 Debug APK。该分发路线已停止。后续将酷我迁入 `.melox-plugin`，验证旧数据迁移和功能等价后收尾试点安装入口及专用 IPC。通用 `SourceId`、能力接口和注册表继续用于插件迁移。
+`:provider-kuwo-apk` 和 `:music-provider-service` 曾用于验证搜索、歌词和播放解析的跨进程接入，产出了 Debug APK。该分发路线已停止。[酷我试用插件](https://github.com/MeloX-Third/melox-kuwo/releases/tag/v0.1.0.0) 提供访客搜索、播放解析和行同步歌词。已启用的受信版本可在插件详情选择接管旧酷我记录的在线播放，保留原记录与下载。手机号登录、个人歌单和线上验收仍待完成。通用 `SourceId`、能力接口和注册表继续用于插件迁移。
