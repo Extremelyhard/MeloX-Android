@@ -156,6 +156,7 @@ import com.lladlam.melox.core.music.provider.PlaylistSyncCapability
 import com.lladlam.melox.playback.MeloXPlaybackService
 import com.lladlam.melox.core.music.provider.UserLibraryCapability
 import com.lladlam.melox.core.music.provider.LocalAggregationCapability
+import com.lladlam.melox.core.network.NeteaseFavoriteSync
 import com.lladlam.melox.core.network.NeteaseMusicOperationsClient
 import com.lladlam.melox.core.network.NeteaseCollectionDetailsClient
 import com.lladlam.melox.core.network.NeteaseSearchClient
@@ -3194,17 +3195,19 @@ private fun MeloXPlaylistDetailScreen(
                                     }
                                 } else {
                                     MeloXSwipeAction(context.getString(R.string.artist_add_library), MeloXSymbol.Heart, Color(0xFFFF3B30)) {
-                                        scope.launch {
-                                            runCatching { operationsClient.setSongLiked(song.id, true) }
-                                                .onSuccess {
+                                        NeteaseFavoriteSync.submit(context, song.id, true) { result ->
+                                            scope.launch {
+                                                result.onSuccess {
                                                     currentUserId?.let { userId ->
                                                         cache.loadSnapshot(userId)?.let { cached ->
                                                             cache.saveSnapshot(userId, cached.withSongLiked(song, true))
                                                         }
                                                     }
                                                     onSongLikeChanged(song, true)
+                                                }.onFailure {
+                                                    errorMessage = it.message ?: context.getString(R.string.library_add_failed)
                                                 }
-                                                .onFailure { errorMessage = it.message ?: context.getString(R.string.library_add_failed) }
+                                            }
                                         }
                                     }
                                 }

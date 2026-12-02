@@ -112,6 +112,7 @@ import com.lladlam.melox.core.music.provider.PlaylistCapability
 import com.lladlam.melox.core.music.provider.SearchCapability
 import com.lladlam.melox.core.music.provider.UnifiedMusicService
 import com.lladlam.melox.core.network.MeloXSearchKind
+import com.lladlam.melox.core.network.NeteaseFavoriteSync
 import com.lladlam.melox.core.network.MeloXSearchMediaItem
 import com.lladlam.melox.core.network.NeteaseSearchClient
 import com.lladlam.melox.core.network.NeteaseMusicOperationsClient
@@ -839,9 +840,10 @@ fun SearchScreen(
                     onPlay = { song -> PlaybackCommands.playQueue(context, visibleSongs, song.id) },
                     onMore = { selectedActionSong = it },
                     onLike = { song ->
-                        scope.launch {
-                            runCatching { operations.setSongLiked(song.id, true) }
-                                .onFailure { error = it.message ?: "添加到资料库失败" }
+                        NeteaseFavoriteSync.submit(context, song.id, true) { result ->
+                            scope.launch {
+                                result.onFailure { error = it.message ?: "添加到资料库失败" }
+                            }
                         }
                     },
                 )
@@ -1838,9 +1840,10 @@ private fun SearchCollectionDetail(
                         onPlay = { PlaybackCommands.playQueue(context, songs, song.id) },
                         onMore = { selectedActionSong = song },
                         endAction = MeloXSwipeAction(stringResource(R.string.artist_add_library), MeloXSymbol.Heart, Color(0xFFFF3B30)) {
-                            scope.launch {
-                                runCatching { operations.setSongLiked(song.id, true) }
-                                    .onFailure { error = it.message ?: "添加到资料库失败" }
+                            NeteaseFavoriteSync.submit(context, song.id, true) { result ->
+                                scope.launch {
+                                    result.onFailure { error = it.message ?: "添加到资料库失败" }
+                                }
                             }
                         },
                     )

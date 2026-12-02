@@ -66,6 +66,7 @@ import com.lladlam.melox.core.audio.MusicQuality
 import com.lladlam.melox.core.download.MeloXDownloadStore
 import com.lladlam.melox.core.download.MeloXProviderDownloadStore
 import com.lladlam.melox.core.library.NeteaseLibraryClient
+import com.lladlam.melox.core.network.NeteaseFavoriteSync
 import com.lladlam.melox.core.network.NeteaseMusicOperationsClient
 import com.lladlam.melox.core.model.SearchSong
 import com.lladlam.melox.core.network.MeloXNetworkAvailability
@@ -3112,17 +3113,15 @@ class MeloXPlaybackService : MediaSessionService(), MeloXLanHost {
                 }.getOrDefault(false)
                 !currentlyFavorite
             }
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    NeteaseMusicOperationsClient(cookieProvider = cookie)
-                        .setSongLiked(songId, targetFavorite)
+            // 写入交给应用级写库：服务进程被杀/退后台也不会取消，失败还会进补写队列。
+            NeteaseFavoriteSync.submit(this@MeloXPlaybackService, songId, targetFavorite) { result ->
+                result.onSuccess {
+                    Log.i(TAG, "System favorite toggled for NetEase song $songId -> $targetFavorite")
+                    outcome("favorited=$targetFavorite")
+                }.onFailure { error ->
+                    Log.w(TAG, "System favorite toggle failed for NetEase song $songId", error)
+                    outcome("failed: ${error.message}")
                 }
-            }.onSuccess {
-                Log.i(TAG, "System favorite toggled for NetEase song $songId -> $targetFavorite")
-                outcome("favorited=$targetFavorite")
-            }.onFailure { error ->
-                Log.w(TAG, "System favorite toggle failed for NetEase song $songId", error)
-                outcome("failed: ${error.message}")
             }
             return
         }

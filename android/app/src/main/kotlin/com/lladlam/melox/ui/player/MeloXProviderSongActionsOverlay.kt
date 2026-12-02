@@ -76,6 +76,7 @@ import com.lladlam.melox.core.music.provider.loadAllMusicPages
 import com.lladlam.melox.core.music.provider.MeloXLegacyUiBridge
 import com.lladlam.melox.playback.PlaybackCommands
 import com.lladlam.melox.core.network.MeloXSearchKind
+import com.lladlam.melox.core.network.NeteaseFavoriteSync
 import com.lladlam.melox.core.provider.bilibili.BilibiliLyricOffsetStore
 import com.lladlam.melox.core.provider.local.LocalRecognitionCoordinator
 import com.lladlam.melox.core.download.MeloXProviderDownloadStore
@@ -297,14 +298,17 @@ internal fun MeloXProviderSongActionsOverlay(
                                             // Mirror into the owning provider as well. NetEase's
                                             // library refresh reads /api/song/like/get, so a
                                             // local-only write disappeared on the next refresh.
-                                            scope.launch {
-                                                runCatching {
-                                                    if (identity.sourceId.builtIn == MusicSource.Netease) {
-                                                        com.lladlam.melox.core.network.NeteaseMusicOperationsClient(
-                                                            cookieProvider = { NeteaseSessionStore.readCookie(context) },
-                                                        ).setSongLiked(identity.value.toLong(), targetFavorite)
-                                                    }
+                                            if (identity.sourceId.builtIn == MusicSource.Netease) {
+                                                // 统一走应用级写库：退到后台/关面板都不会取消，
+                                                // 失败还会进补写队列。
+                                                NeteaseFavoriteSync.submit(
+                                                    context,
+                                                    identity.value.toLong(),
+                                                    favoriteKnownState == true,
+                                                ) {
+                                                    scope.launch { favoriteWorking = false }
                                                 }
+                                            } else {
                                                 favoriteWorking = false
                                             }
                                             actionStatus = if (favoriteKnownState == true) {

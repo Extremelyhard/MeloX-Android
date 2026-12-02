@@ -39,6 +39,7 @@ import com.lladlam.melox.core.account.NeteaseSessionStore
 import com.lladlam.melox.core.library.NeteaseLibraryClient
 import com.lladlam.melox.core.model.SearchSong
 import com.lladlam.melox.core.music.provider.MeloXUnifiedFavorites
+import com.lladlam.melox.core.network.NeteaseFavoriteSync
 import com.lladlam.melox.core.network.NeteaseMusicOperationsClient
 import com.lladlam.melox.playback.PlaybackCommands
 import com.lladlam.melox.ui.MeloXBottomContentClearance
@@ -219,20 +220,22 @@ internal fun MeloXSongDetailScreen(song: SearchSong, onBack: () -> Unit) {
                             // The unified playlist is a local mirror; NetEase still owns the
                             // source of truth used by the next library refresh.
                             liked = MeloXUnifiedFavorites.toggle(app, MeloXUnifiedFavorites.fromNetease(song))
-                            scope.launch {
-                                runCatching { operations.setSongLiked(song.id, target) }
-                                    .onFailure { error = it.message ?: "收藏失败" }
-                                busy = false
+                            NeteaseFavoriteSync.submit(context, song.id, liked == true) { result ->
+                                scope.launch {
+                                    result.onFailure { error = it.message ?: "收藏失败" }
+                                    busy = false
+                                }
                             }
                             return@MeloXGlassButton
                         }
-                        scope.launch {
-                            val generation = favoriteGeneration + 1
-                            favoriteGeneration = generation
-                            runCatching { operations.setSongLiked(song.id, target) }
-                                .onSuccess { if (generation == favoriteGeneration) liked = target }
-                                .onFailure { error = it.message ?: "收藏失败" }
-                            busy = false
+                        val generation = favoriteGeneration + 1
+                        favoriteGeneration = generation
+                        NeteaseFavoriteSync.submit(context, song.id, target) { result ->
+                            scope.launch {
+                                result.onSuccess { if (generation == favoriteGeneration) liked = target }
+                                    .onFailure { error = it.message ?: "收藏失败" }
+                                busy = false
+                            }
                         }
                     },
                     modifier = Modifier.weight(1f),

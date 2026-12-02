@@ -80,6 +80,7 @@ import com.lladlam.melox.core.network.MeloXUserPlayRecordPeriod
 import com.lladlam.melox.ui.song.MeloXSongDetailActivity
 import com.lladlam.melox.ui.song.MeloXSongWikiActivity
 import com.lladlam.melox.core.network.MeloXWikiSection
+import com.lladlam.melox.core.network.NeteaseFavoriteSync
 import com.lladlam.melox.core.network.NeteaseMusicOperationsClient
 import com.lladlam.melox.core.network.NeteaseSearchClient
 import com.lladlam.melox.core.network.NeteaseSocialExtrasClient
@@ -348,22 +349,20 @@ fun MeloXSongActionsOverlay(
                                     MeloXMoreAction(if (liked == true) stringResource(R.string.player_unlike) else stringResource(R.string.player_like), MeloXSymbol.Heart) {
                                         val desired = liked != true
                                         if (unifiedFavoritesEnabled) {
-                                            // Keep the local unified playlist and NetEase in step.
-                                            // Writing only locally made the next library refresh
-                                            // (which trusts /api/song/like/get) silently drop the song.
+                                            // 本地歌单与网易云必须同时改：只写本地的话，下一次
+                                            // 资料库刷新（以 /api/song/like/get 为准）会把歌丢掉。
+                                            // ⚠ 用 toggle 之后的**最终状态**，不要用闭包里的旧 desired。
                                             liked = MeloXUnifiedFavorites.toggle(app, MeloXUnifiedFavorites.fromNetease(song))
-                                            scope.launch {
-                                                runCatching { ops.setSongLiked(song.id, desired) }
-                                                    .onFailure { message = it.message }
-                                            }
+                                            NeteaseFavoriteSync.submit(app, song.id, liked == true)
                                             return@MeloXMoreAction
                                         }
                                         busy = true
-                                        scope.launch {
-                                            runCatching { ops.setSongLiked(song.id, desired) }
-                                                .onSuccess { liked = desired }
-                                                .onFailure { message = it.message }
-                                            busy = false
+                                        liked = desired
+                                        NeteaseFavoriteSync.submit(app, song.id, desired) { result ->
+                                            scope.launch {
+                                                result.onFailure { message = it.message }
+                                                busy = false
+                                            }
                                         }
                                     },
                                     MeloXMoreAction(stringResource(R.string.player_system_share), MeloXSymbol.Share) { shareSong(context, song); onDismiss() },
@@ -493,28 +492,32 @@ fun MeloXSongActionsOverlay(
                                     Row(
                                         Modifier.fillMaxWidth().height(58.dp).clickable(enabled = !busy) {
                                             busy = true
-                                            scope.launch {
-                                                runCatching {
-                                                    if (playlist.specialType == 5) {
-                                                        // 「我喜欢的音乐」必须走 song/like：
-                                                        // playlist/manipulate/tracks 写进去的歌，
-                                                        // 服务端 like/get 可能读不到（用户实测
-                                                        // 660 vs 659，缺的正是这样加的一首）。
-                                                        ops.setSongLiked(song.id, true)
-                                                        if (unifiedFavoritesEnabled) {
-                                                            MeloXUnifiedFavorites.set(
-                                                                app,
-                                                                MeloXUnifiedFavorites.fromNetease(song),
-                                                                true,
-                                                            )
-                                                        }
-                                                    } else {
-                                                        ops.addSongToPlaylist(song.id, playlist.id)
+                                            if (playlist.specialType == 5) {
+                                                // 「我喜欢的音乐」必须走 song/like：
+                                                // playlist/manipulate/tracks 写进去的歌，
+                                                // 服务端 like/get 可能读不到（用户实测
+                                                // 660 vs 659，缺的正是这样加的一首）。
+                                                if (unifiedFavoritesEnabled) {
+                                                    MeloXUnifiedFavorites.set(
+                                                        app,
+                                                        MeloXUnifiedFavorites.fromNetease(song),
+                                                        true,
+                                                    )
+                                                }
+                                                NeteaseFavoriteSync.submit(app, song.id, true) { result ->
+                                                    scope.launch {
+                                                        result.onSuccess { onDismiss() }
+                                                            .onFailure { message = it.message }
+                                                        busy = false
                                                     }
                                                 }
-                                                    .onSuccess { onDismiss() }
-                                                    .onFailure { message = it.message }
-                                                busy = false
+                                            } else {
+                                                scope.launch {
+                                                    runCatching { ops.addSongToPlaylist(song.id, playlist.id) }
+                                                        .onSuccess { onDismiss() }
+                                                        .onFailure { message = it.message }
+                                                    busy = false
+                                                }
                                             }
                                         },
                                         verticalAlignment = Alignment.CenterVertically,
