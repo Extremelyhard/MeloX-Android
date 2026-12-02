@@ -65,8 +65,8 @@ class PluginHttpBroker internal constructor(
             headers.keys().forEach { name ->
                 require(headers.opt(name) is String) { "HTTP header must be a string" }
                 require(name.lowercase(java.util.Locale.ROOT) !in FORBIDDEN_HEADERS &&
-                    (lanOrigin == null || (!name.equals("Cookie", ignoreCase = true) &&
-                        !name.equals(manifest.lanTokenHeader, ignoreCase = true)))) { "forbidden request header" }
+                    !name.equals("Cookie", ignoreCase = true) &&
+                    (lanOrigin == null || !name.equals(manifest.lanTokenHeader, ignoreCase = true))) { "forbidden request header" }
                 val value = headers.getString(name)
                 require(value.length <= 4096) { "request header too large" }
                 builder.header(name, value)
@@ -88,7 +88,8 @@ class PluginHttpBroker internal constructor(
                 check(!closed) { "plugin request cancelled" }
                 call.execute().use { response ->
                     if (response.code in setOf(301, 302, 303, 307, 308)) {
-                        require(lanOrigin == null && redirect < 3) { "too many redirects" }
+                        require(lanOrigin == null && redirect < 3 &&
+                            !(wantsCredential && manifest.authentication?.header.equals("Cookie", ignoreCase = true))) { "too many redirects" }
                         val next = url.resolve(response.header("Location") ?: error("redirect missing location"))
                             ?: error("invalid redirect")
                         authorize(next)
@@ -208,6 +209,9 @@ class PluginHttpBroker internal constructor(
         val lease = credential ?: error("LOGIN_REQUIRED")
         require(lease.policy == auth) { "AUTH_EXPIRED" }
         check(lease.expiresAt == null || lease.expiresAt > System.currentTimeMillis()) { "AUTH_EXPIRED" }
+        if (auth.header.equals("Cookie", ignoreCase = true)) {
+            require(lease.token.none { it in ";,\\\"" }) { "invalid cookie token" }
+        }
         return auth.header to (auth.prefix + lease.token)
     }
 

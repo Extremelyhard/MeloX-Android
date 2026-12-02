@@ -131,13 +131,18 @@ object PluginManifestParser {
                     val header = if (oauthMode) "Authorization" else auth.getString("header")
                     val prefix = if (oauthMode) "Bearer " else auth.getString("prefix")
                     require(header.matches(Regex("[A-Za-z0-9-]{1,80}")) && header.lowercase(Locale.ROOT) !in setOf(
-                        "host", "connection", "content-length", "transfer-encoding", "proxy-authorization", "proxy-connection", "upgrade", "cookie"
+                        "host", "connection", "content-length", "transfer-encoding", "proxy-authorization", "proxy-connection", "upgrade"
                     )) { "invalid credential header" }
                     require(prefix.length <= 80 && prefix.all { it.code in 32..126 }) { "invalid credential prefix" }
                     val requested = auth.getJSONArray("domains")
                     require(requested.length() in 1..32)
                     val domains = (0 until requested.length()).map { require(requested.opt(it) is String); requested.getString(it) }.toSet()
                     require(domains.size == requested.length() && domains.all { it in networkDomains }) { "credential domain permission denied" }
+                    if (header.equals("Cookie", ignoreCase = true)) {
+                        require(domains.size == 1 && prefix.matches(Regex("[A-Za-z0-9_-]{1,64}="))) {
+                            "invalid cookie credential policy"
+                        }
+                    }
                     val oauth = if (oauthMode) {
                         require(listOf("clientSecret", "client_secret", "redirectUri", "grantType").none(auth::has)) { "unsupported OAuth option" }
                         fun endpoint(key: String): String {

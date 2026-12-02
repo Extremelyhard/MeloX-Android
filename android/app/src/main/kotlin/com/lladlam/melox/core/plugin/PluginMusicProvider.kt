@@ -226,7 +226,7 @@ class PluginMusicProvider(val manifest: PluginManifest, private val runtime: Plu
                 val headers = buildMap {
                     rawHeaders?.keys()?.forEach { key ->
                         require(key.matches(Regex("[A-Za-z0-9-]{1,80}")) && key.lowercase(java.util.Locale.ROOT) !in setOf(
-                            "host", "connection", "content-length", "transfer-encoding", "proxy-authorization", "proxy-connection", "upgrade"
+                            "host", "connection", "content-length", "transfer-encoding", "proxy-authorization", "proxy-connection", "upgrade", "cookie"
                         )) { "forbidden media header" }
                         require(rawHeaders.opt(key) is String) { "media header must be a string" }
                         val value = rawHeaders.getString(key)

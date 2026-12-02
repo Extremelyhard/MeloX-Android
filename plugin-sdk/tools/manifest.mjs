@@ -29,7 +29,8 @@ export function validateManifest(value) {
   }
   if (value.authentication?.type === "apiToken") {
     const auth = value.authentication;
-    if (["host", "connection", "content-length", "transfer-encoding", "proxy-authorization", "proxy-connection", "upgrade", "cookie"].includes(auth.header.toLowerCase()) ||
+    if (auth.header.toLowerCase() === "cookie" && (auth.domains.length !== 1 || !/^[A-Za-z0-9_-]{1,64}=$/.test(auth.prefix))) throw new Error("Invalid cookie credential policy");
+    if (["host", "connection", "content-length", "transfer-encoding", "proxy-authorization", "proxy-connection", "upgrade"].includes(auth.header.toLowerCase()) ||
         /[^A-Za-z0-9-]/.test(auth.header) || /[^ -~]/.test(auth.prefix) ||
         !auth.domains.every(host => (value.networkDomains ?? []).includes(host))) throw new Error("Invalid credential policy");
   }

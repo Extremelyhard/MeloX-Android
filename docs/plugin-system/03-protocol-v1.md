@@ -143,3 +143,5 @@ Manifest 可用 `lanCookie` 声明会话 Cookie 名称，或用 `lanTokenHeader`
 ### 音频时长探测
 
 `context.media?.durationMs(url)` 在 `resolvePlayback` 中返回渐进式音频的时长，单位为毫秒。宿主校验该 URL 的网络权限，每次解析最多探测两次，单次上限 1.5 秒。无法读取时返回 `null`。探测请求使用匿名连接。
+
+`apiToken` 可声明 `Cookie` 请求头。此模式只允许一个确切的 HTTPS 域名，`prefix` 必须为单个 Cookie 名加 `=`。用户在插件账号页导入该 Cookie 的值，宿主通过 `credential: "active"` 附加凭据。携带该凭据的请求禁止跳转，插件返回的媒体请求头不得直接声明 Cookie。

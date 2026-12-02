@@ -212,7 +212,7 @@ private fun PluginAccountContent(manifest: PluginManifest, manager: PluginManage
                     token,
                     { token = it },
                     Modifier.fillMaxWidth(),
-                    placeholder = { Text("API Token") },
+                    placeholder = { Text(if (authentication.header.equals("Cookie", true)) authentication.prefix.removeSuffix("=") else "API Token") },
                     enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(),
                 )

@@ -63,6 +63,9 @@ class PluginAccountVault(context: Context, private val source: SourceId) {
     private fun create(displayName: String, token: String, policy: PluginAuthentication, refreshToken: String?, expiresAt: Long?): Account {
         require(displayName.isNotBlank() && displayName.length <= 120)
         require(token.isNotEmpty() && token.length <= 4096 && token.all { it.code in 33..126 }) { "invalid API token" }
+        if (policy.header.equals("Cookie", ignoreCase = true)) {
+            require(token.none { it in ";,\\\"" }) { "invalid cookie token" }
+        }
         require(accounts().size < 16) { "account quota exceeded" }
         check(root.isDirectory || root.mkdirs())
         val account = Account(UUID.randomUUID().toString(), displayName)
