@@ -17,7 +17,8 @@ internal class NeteaseAuthenticatedEapi(
     private val cookieProvider: () -> String,
     private val httpClient: OkHttpClient = com.lladlam.melox.core.network.MeloXHttpClient.shared,
 ) {
-    private val syntheticDeviceId = randomHex(26).uppercase()
+    // 设备身份由进程级单例提供：修复前每个实例各自随机、每次启动换新。
+    private val deviceId: String get() = NeteaseDeviceIdentity.deviceId
 
     fun post(
         uri: String,
@@ -79,15 +80,16 @@ internal class NeteaseAuthenticatedEapi(
     }
 
     private fun authenticatedHeader(cookies: Map<String, String>, now: Long, cookieOs: String?) = JSONObject()
-        .put("osver", cookies["osver"] ?: if (cookieOs == "osx") "14.5" else "16.2")
-        .put("deviceId", cookies["deviceId"] ?: syntheticDeviceId).put("os", cookieOs ?: cookies["os"] ?: "iPhone OS")
-        .put("appver", cookies["appver"] ?: "9.0.90").put("versioncode", cookies["versioncode"] ?: "140")
-        .put("buildver", cookies["buildver"] ?: (now / 1000L).toString()).put("resolution", cookies["resolution"] ?: "1170x2532")
-        .put("__csrf", cookies["__csrf"] ?: "").put("channel", cookies["channel"] ?: "distribution")
+        .put("osver", cookies["osver"] ?: if (cookieOs == "osx") "14.5" else NeteaseDeviceIdentity.OS_VERSION)
+        .put("deviceId", cookies["deviceId"] ?: deviceId).put("os", cookieOs ?: cookies["os"] ?: NeteaseDeviceIdentity.OS)
+        .put("appver", cookies["appver"] ?: NeteaseDeviceIdentity.APP_VERSION)
+        .put("versioncode", cookies["versioncode"] ?: NeteaseDeviceIdentity.VERSION_CODE)
+        .put("buildver", cookies["buildver"] ?: NeteaseDeviceIdentity.BUILD_VERSION)
+        .put("resolution", cookies["resolution"] ?: NeteaseDeviceIdentity.RESOLUTION)
+        .put("__csrf", cookies["__csrf"] ?: "").put("channel", cookies["channel"] ?: NeteaseDeviceIdentity.CHANNEL)
         .put("requestId", "${now}_${randomDigits(4)}").apply { cookies["MUSIC_U"]?.takeIf(String::isNotBlank)?.let { put("MUSIC_U", it) } }
     private fun encodedCookie(value: JSONObject): String = buildList { val keys = value.keys(); while (keys.hasNext()) add(keys.next()) }.sorted().joinToString("; ") { key -> "${encode(key)}=${encode(value.optString(key))}" }
     private fun encode(value: String) = URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
-    private fun randomHex(count: Int): String { val bytes = ByteArray(count); SecureRandom().nextBytes(bytes); return bytes.joinToString("") { "%02x".format(it) } }
     private fun randomDigits(count: Int) = buildString(count) { repeat(count) { append(('0'.code + SecureRandom().nextInt(10)).toChar()) } }
     private fun md5Hex(value: String) = MessageDigest.getInstance("MD5").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
     private fun aes(data: ByteArray, key: ByteArray) = Cipher.getInstance("AES/ECB/PKCS5Padding").run { init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES")); doFinal(data) }

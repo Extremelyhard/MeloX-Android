@@ -29,6 +29,10 @@ class MeloXApplication : Application() {
         MeloXCrashStore.install(this)
         MusicQualityRuntime.selected = MusicQualityPreferences.read(this)
         MeloXHttpClient.initialize(this)
+        // ★ 网易云设备档案：全 App 唯一、持久、自洽的客户端指纹。
+        //   修复前各网络客户端各自 randomHex(26) 生成 deviceId，每次启动全部重随机
+        //   ⇒ 同一账号在一次运行里对网易云表现为多台不同 iPhone。详见 NeteaseDeviceIdentity。
+        com.lladlam.melox.core.network.NeteaseDeviceIdentity.install(this)
         // ★ 收藏写库：所有写「喜欢」的入口统一走 NeteaseFavoriteSync。
         //   ① 应用级协程，界面怎么切都不会取消写入；
         //   ② 失败落盘待补写队列，下次启动/回前台驱动一次补写；

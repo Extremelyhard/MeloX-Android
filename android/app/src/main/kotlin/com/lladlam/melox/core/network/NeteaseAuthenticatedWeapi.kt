@@ -26,8 +26,6 @@ internal class NeteaseAuthenticatedWeapi(
     private val httpClient: OkHttpClient = com.lladlam.melox.core.network.MeloXHttpClient.shared,
 ) {
     private val random = SecureRandom()
-    private val syntheticDeviceId = randomHex(26).uppercase()
-    private val syntheticWnmcid = "${randomString(6, LOWERCASE)}.${System.currentTimeMillis()}.01.0"
     private val publicKey: RSAPublicKey by lazy {
         val spec = X509EncodedKeySpec(Base64.getDecoder().decode(WEAPI_PUBLIC_KEY_BASE64))
         KeyFactory.getInstance("RSA").generatePublic(spec) as RSAPublicKey
@@ -95,19 +93,20 @@ internal class NeteaseAuthenticatedWeapi(
 
     private fun processedCookie(values: MutableMap<String, String>, uri: String): String {
         val profile = cookieProfile(values["os"])
-        val generatedNuid = randomHex(32)
         values["__remember_me"] = "true"
         values["ntes_kaola_ad"] = "1"
-        values.putIfBlank("_ntes_nuid", generatedNuid)
-        values.putIfBlank("_ntes_nnid", "$generatedNuid,${System.currentTimeMillis()}")
-        values.putIfBlank("WNMCID", syntheticWnmcid)
+        // 这几个是浏览器侧的「设备 token」：真实浏览器长期不变，修复前是每请求随机。
+        values.putIfBlank("_ntes_nuid", NeteaseDeviceIdentity.ntesNuid)
+        values.putIfBlank("_ntes_nnid", NeteaseDeviceIdentity.ntesNnid)
+        values.putIfBlank("WNMCID", NeteaseDeviceIdentity.wnmcId)
         values.putIfBlank("WEVNSM", "1.0.0")
         values.putIfBlank("osver", profile.osVersion)
-        values.putIfBlank("deviceId", syntheticDeviceId)
+        values.putIfBlank("deviceId", NeteaseDeviceIdentity.deviceId)
         values.putIfBlank("os", profile.os)
         values.putIfBlank("channel", profile.channel)
         values.putIfBlank("appver", profile.appVersion)
-        if (!uri.contains("login")) values["NMTID"] = randomHex(16)
+        // 登录 cookie 里已带 NMTID 就用它（那才是这台浏览器真正的设备 token）。
+        if (!uri.contains("login")) values.putIfBlank("NMTID", NeteaseDeviceIdentity.nmtid)
         return values.keys.sorted().joinToString("; ") { key ->
             "${encode(key)}=${encode(values[key].orEmpty())}"
         }
@@ -148,19 +147,12 @@ internal class NeteaseAuthenticatedWeapi(
         repeat(length) { append(alphabet[random.nextInt(alphabet.length)]) }
     }
 
-    private fun randomHex(byteCount: Int): String {
-        val bytes = ByteArray(byteCount)
-        random.nextBytes(bytes)
-        return bytes.joinToString("") { "%02x".format(it) }
-    }
-
     private fun encode(value: String) = URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
 
     private companion object {
         const val PRESET_KEY = "0CoJUm6Qyw8W8jud"
         const val WEAPI_IV = "0102030405060708"
         const val BASE62 = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-        const val LOWERCASE = "abcdefghijklmnopqrstuvwxyz"
         const val WEB_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0"
         const val WEAPI_PUBLIC_KEY_BASE64 = "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDgtQn2JZ34ZC28NWYpAUd98iZ37BUrX/aKzmFbt7clFSs6sXqHauqKWqdtLkF2KexO40H1YTX8z2lSgBBOAxLsvaklV8k4cBFK9snQXE9/DDaFt6Rr7iVZMldczhC0JNgTz+SHXT6CBHuX3e9SdB1Ua44oncaTWz7OBGLbCiK45wIDAQAB"
     }
