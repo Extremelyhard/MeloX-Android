@@ -1941,23 +1941,19 @@ private fun PlayerAppearanceSettings(context: android.content.Context) {
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = .48f),
         modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
     )
-    SettingsGlassGroup {
-        // ⚠ 档位值与文案都取自 `MeloXPlayerTransitionDurationTier`（单一真源），
-        //   标签必须先在 Composable 作用域取好（label 是普通 (Int) -> String）。
-        val transitionDurationLabels = meloXTransitionDurationLabels()
-        LyricsChoiceSetting(
-            context,
-            stringResource(R.string.settings_player_transition_duration),
-            // ⚠ 不能直接用裸 getInt：运行时的旧默认迁移在
-            //   `playerTransitionDurationMs()` 里，两条路径不同源会导致
-            //   「设置显示没变、实际已变」。
-            key = MeloXSettingsPreferences.KEY_PLAYER_TRANSITION_DURATION_MS,
-            selectedProvider = { MeloXSettingsPreferences.playerTransitionDurationMs(context) },
-            values = MeloXPlayerTransitionDurationTier.allMillis,
-            grouped = true,
-        ) { ms -> transitionDurationLabels[ms] ?: ms.toString() }
-    }
-    Spacer(Modifier.height(10.dp))
+    // ⚠ 档位值与文案都取自 `MeloXPlayerTransitionDurationTier`（单一真源），
+    //   标签必须先在 Composable 作用域取好（label 是普通 (Int) -> String）。
+    val transitionDurationLabels = meloXTransitionDurationLabels()
+    LyricsChoiceSetting(
+        context,
+        stringResource(R.string.settings_player_transition_duration),
+        // ⚠ 不能直接用裸 getInt：运行时的旧默认迁移在
+        //   `playerTransitionDurationMs()` 里，两条路径不同源会导致
+        //   「设置显示没变、实际已变」。
+        key = MeloXSettingsPreferences.KEY_PLAYER_TRANSITION_DURATION_MS,
+        selectedProvider = { MeloXSettingsPreferences.playerTransitionDurationMs(context) },
+        values = MeloXPlayerTransitionDurationTier.allMillis,
+    ) { ms -> transitionDurationLabels[ms] ?: ms.toString() }
     SettingsGlassGroup {
         MeloXSettingsDropdown(
             title = stringResource(R.string.settings_player_background),
