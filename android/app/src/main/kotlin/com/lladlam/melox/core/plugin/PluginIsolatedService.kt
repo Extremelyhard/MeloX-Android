@@ -158,6 +158,7 @@ class PluginIsolatedService : Service() {
                 apiVersion: 1, platform: 'android',
                 get account() { return account; },
                 http: Object.freeze({request: request => callHost({operation:'http', request})}),
+                media: Object.freeze({durationMs: url => callHost({operation:'media.durationMs', url})}),
                 lan: Object.freeze({
                   origin: () => callHost({operation:'lan.origin'}),
                   signedIn: () => callHost({operation:'lan.signedIn'}),

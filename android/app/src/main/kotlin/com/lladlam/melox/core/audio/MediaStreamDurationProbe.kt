@@ -19,7 +19,7 @@ internal class MediaStreamDurationProbe(
 ) {
     private val appContext = context.applicationContext
 
-    fun durationMs(url: String, headers: Map<String, String>): Long? {
+    fun durationMs(url: String, headers: Map<String, String>, timeoutMs: Long = 3_000L): Long? {
         val dataSource = OkHttpDataSource.Factory(httpClient).setDefaultRequestProperties(headers)
         return MetadataRetriever.Builder(appContext, MediaItem.fromUri(url))
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
@@ -27,7 +27,7 @@ internal class MediaStreamDurationProbe(
             .use { retriever ->
                 val duration = retriever.retrieveDurationUs()
                 try {
-                    duration.get(3, TimeUnit.SECONDS).takeIf { it > 0 }?.div(1_000L)
+                    duration.get(timeoutMs, TimeUnit.MILLISECONDS).takeIf { it > 0 }?.div(1_000L)
                 } catch (_: TimeoutException) {
                     duration.cancel(true)
                     null

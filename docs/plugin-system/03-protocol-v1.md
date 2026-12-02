@@ -139,3 +139,7 @@ UI 按声明隐藏未提供的栏目和操作。全部平台字段转换依然�
 Manifest 可用 `lanCookie` 声明会话 Cookie 名称，或用 `lanTokenHeader` 声明令牌请求头名称。两者只能选择一个。插件须声明 `ui`，且使用独立的网络权限。用户在插件详情授权一个私网 IPv4 地址、协议和端口。API、封面与媒体沿用这组授权，直连禁止跳转。
 
 `context.lan.origin()` 返回已授权地址，`signedIn()` 返回本地会话状态。用户提交 `uiAction` 时可以调用 `sha256(value)`、`signIn(token)` 和 `signOut()`。插件负责登录协议，宿主将会话加密保存，`credential: "active"` 仅向已授权服务器发送凭据。携带关联凭据的局域网 API 请求允许无请求体的 `DELETE`。封面请求也使用关联会话。更换地址和撤销授权会使旧会话失效。
+
+### 音频时长探测
+
+`context.media?.durationMs(url)` 在 `resolvePlayback` 中返回渐进式音频的时长，单位为毫秒。宿主校验该 URL 的网络权限，每次解析最多探测两次，单次上限 1.5 秒。无法读取时返回 `null`。探测请求使用匿名连接。

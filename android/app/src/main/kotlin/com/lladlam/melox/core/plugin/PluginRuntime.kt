@@ -86,6 +86,7 @@ class PluginRuntime(context: Context, private val plugin: PluginArchiveReader.Pa
         }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun invokeBlocking(method: String, args: JSONArray): String {
         require(PluginIpcPolicy.methodAllowed(plugin.manifest, method)) { "UNSUPPORTED_OPERATION" }
         require(plugin.script.toByteArray(Charsets.UTF_8).size <= PluginIsolatedService.MAX_BYTES) { "script too large" }
@@ -137,6 +138,7 @@ class PluginRuntime(context: Context, private val plugin: PluginArchiveReader.Pa
         var hostLogCount = 0
         val seenCalls = mutableSetOf<Int>()
         val accepting = AtomicBoolean(true)
+        var durationProbes = 0
         val reply = Messenger(Handler(handlerThread.looper) { message ->
             try {
             if (!accepting.get() || !PluginIpcPolicy.validToken(invocationId, message.data.getString("invocation")) ||
@@ -169,7 +171,15 @@ class PluginRuntime(context: Context, private val plugin: PluginArchiveReader.Pa
                              require(input.opt("operation") is String) { "invalid host operation" }
                              val operation = input.getString("operation")
                              val value = if (operation == "http") JSONObject(broker.request(input.getJSONObject("request").toString()))
-                                 else if (operation.startsWith("lan.")) {
+                                 else if (operation == "media.durationMs") {
+                                     require(method == "resolvePlayback" && ++durationProbes <= 2) { "PERMISSION_DENIED" }
+                                     val url = input.opt("url") as? String ?: error("INVALID_ARGUMENT")
+                                     PluginResultValidator.validateUrlSyntax(url)
+                                     PluginMediaFormats.check(url)
+                                     broker.authorizeMediaUrl(url)
+                                     com.lladlam.melox.core.audio.MediaStreamDurationProbe(app, broker.mediaClient())
+                                         .durationMs(url, emptyMap(), timeoutMs = 1_500L) ?: JSONObject.NULL
+                                 } else if (operation.startsWith("lan.")) {
                                      require(plugin.manifest.usesLan)
                                      when (operation) {
                                          "lan.origin" -> origin?.toString() ?: JSONObject.NULL

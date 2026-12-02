@@ -544,7 +544,7 @@ private fun PluginDetailDialog(
                 )
             }
             if (manifest.sourceId == compatibility.source &&
-                plugin.archiveSha256 == compatibility.packageDigest && plugin.status == PluginManager.Status.Enabled) {
+                compatibility.isTrusted(plugin.archiveSha256) && plugin.status == PluginManager.Status.Enabled) {
                 MeloXIosListRow(
                     title = "用插件播放旧酷我记录",
                     subtitle = "已有下载优先，开关可随时关闭",

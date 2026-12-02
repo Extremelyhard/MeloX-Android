@@ -40,7 +40,7 @@ class KuwoProvider(
         MusicCapability.Playlists,
     )
 
-    private val api = KuwoApiClient(httpClient, MediaStreamDurationProbe(context, httpClient)::durationMs)
+    private val api = KuwoApiClient(httpClient, MediaStreamDurationProbe(context, httpClient).let { probe -> { url, headers -> probe.durationMs(url, headers) } })
     private val playlists = KuwoPlaylistClient(sessionProvider, httpClient)
     private val lyricsClient = KuwoLyricsClient(httpClient)
 
