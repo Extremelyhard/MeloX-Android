@@ -1363,8 +1363,11 @@ internal fun ProviderSearchSongResults(
             item { SearchEmptyInline(stringResource(R.string.search_no_songs)) }
         } else {
             itemsIndexed(values, key = { index, track -> "provider:$index:${track.id.sourceId.value}:${track.id.value}" }) { index, track ->
+                val canPlay = track.id.sourceId.builtIn != null || providerDownloads.isDownloaded(track.id) ||
+                    providers[track.id.sourceId]?.supports(com.lladlam.melox.core.music.provider.MusicCapability.Playback) == true
                 SearchSwipeSongRow(
                     song = MeloXLegacyUiBridge.track(track),
+                    canPlay = canPlay,
                     isCurrent = index == playingIndex,
                     onPlay = { onPlay(index) },
                     onMore = { actionTrack = track },
@@ -1482,16 +1485,21 @@ private fun SearchSwipeSongRow(
     endAction: MeloXSwipeAction?,
     sourceLabel: String? = null,
     isCurrent: Boolean = false,
+    canPlay: Boolean = true,
 ) {
     val context = LocalContext.current
     MeloXSwipeActionRow(
-        startActions = listOf(
+        startActions = if (canPlay) listOf(
             MeloXSwipeAction(stringResource(R.string.player_play_next), MeloXSymbol.Next, Color(0xFF8E5AF7)) { PlaybackCommands.playNext(context, song) },
             MeloXSwipeAction(stringResource(R.string.artist_play_later), MeloXSymbol.Queue, Color(0xFFFF9F0A)) { PlaybackCommands.addToQueue(context, song) },
-        ),
+        ) else emptyList(),
         endActions = listOfNotNull(endAction),
         startFullSwipeActionIndex = if (MeloXSettingsRuntime.swipeFullAction == MeloXSwipeFullAction.AddToQueue) 1 else 0,
-        onClick = onPlay,
+        onClick = {
+            if (canPlay) onPlay() else com.lladlam.melox.playback.MeloXPlaybackNotice.show(
+                context, com.lladlam.melox.playback.MeloXPlaybackNotice.NO_SOURCE,
+            )
+        },
         onLongClick = onMore,
     ) {
         Row(

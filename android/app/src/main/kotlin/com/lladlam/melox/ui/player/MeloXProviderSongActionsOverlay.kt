@@ -390,13 +390,16 @@ internal fun MeloXProviderSongActionsOverlay(
                                 }
 
                                 if (state != null) ProviderActionItem(stringResource(R.string.player_sleep_timer), "◷") { page = ProviderSongActionPage.Sleep }
-                                ProviderActionItem(stringResource(R.string.player_play_next), "▷") {
-                                    PlaybackCommands.playNext(context, MeloXLegacyUiBridge.track(actionTrack))
-                                    onDismiss()
-                                }
-                                ProviderActionItem(stringResource(R.string.player_add_to_queue), "+") {
-                                    PlaybackCommands.addToQueue(context, MeloXLegacyUiBridge.track(actionTrack))
-                                    onDismiss()
+                                if (identity.sourceId.builtIn != null || downloaded ||
+                                    provider?.supports(com.lladlam.melox.core.music.provider.MusicCapability.Playback) == true) {
+                                    ProviderActionItem(stringResource(R.string.player_play_next), "▷") {
+                                        PlaybackCommands.playNext(context, MeloXLegacyUiBridge.track(actionTrack))
+                                        onDismiss()
+                                    }
+                                    ProviderActionItem(stringResource(R.string.player_add_to_queue), "+") {
+                                        PlaybackCommands.addToQueue(context, MeloXLegacyUiBridge.track(actionTrack))
+                                        onDismiss()
+                                    }
                                 }
                                 ProviderActionItem(stringResource(R.string.player_system_share), "↗") {
                                     shareProviderSong(context, actionTrack, identity)
