@@ -53,11 +53,12 @@
 
 - 注册表已按 `SourceId` 查找，支持仅有已安装插件的情况。推荐聚合从注册表获取来源，目录页使用通用 Provider 能力接口。播放缓存由注册表提供各来源的会话指纹。
 - 插件已接入歌单追加、创建、改名、删除、按成员移除，以及同页排序。CC0 示例 1.2.0 覆盖重复成员和旧示例存储升级。
-- `:music-provider-api` 的共享模型和能力接口可继续用于宿主解耦。首批七个音源的独立 `.melox-plugin` 仍待迁移和交付。
+- `:music-provider-api` 的共享模型和能力接口可继续用于宿主解耦。首批七个音源中，Bilibili 已发布访客试用包，其余六个仍待交付。
 - 此前已通过 15 项 SDK 测试和 21 项独立 JVM 测试。Android CI 已加入迁移相关用例。卸载重装存储、歌单编辑和酷我账号槽位的设备用例等待设备运行。
 
+- [Bilibili 访客试用插件](https://github.com/MeloX-Third/melox-bilibili/releases/tag/v0.1.0.0) 提供视频搜索、音轨解析和分 P 页面。登录、收藏夹、歌词关联、定向流量和旧数据迁移仍待完成。
 - [Jellyfin 试用插件](https://github.com/MeloX-Third/melox-jellyfin/releases/tag/v0.1.0.0) 提供私网 IPv4 直连、账号、曲库、播放和歌单编辑。公网部署、反代子路径、旧数据迁移和真实服务器验证仍待完成。
 
 ## 酷我 APK 试点记录
 
-`:provider-kuwo-apk` 和 `:music-provider-service` 曾用于验证搜索、歌词和播放解析的跨进程接入，产出了 Debug APK。该分发路线已停止。[酷我试用插件](https://github.com/MeloX-Third/melox-kuwo/releases/tag/v0.1.0.0) 提供访客搜索、播放解析和行同步歌词。已启用的受信版本可在插件详情选择接管旧酷我记录的在线播放，保留原记录与下载。手机号登录、个人歌单和线上验收仍待完成。通用 `SourceId`、能力接口和注册表继续用于插件迁移。
+`:provider-kuwo-apk` 和 `:music-provider-service` 曾用于验证搜索、歌词和播放解析的跨进程接入，产出了 Debug APK。该分发路线已停止。[酷我试用插件](https://github.com/MeloX-Third/melox-kuwo/releases/tag/v0.1.1.0) 提供访客搜索、播放解析和行同步歌词。在支持音频时长探测的宿主上，插件可识别明显偏短的试听流。已启用的受信版本可在插件详情选择接管旧酷我记录的在线播放，保留原记录与下载。手机号登录、个人歌单和线上验收仍待完成。通用 `SourceId`、能力接口和注册表继续用于插件迁移。
